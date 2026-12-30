@@ -1,0 +1,1193 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pipa 3D Online</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,Segoe UI,Roboto,sans-serif;background:linear-gradient(135deg,#1b1f4b,#3b2a6b 50%,#0f5f7a);color:#fff;min-height:100vh;overflow-x:hidden}
+.screen{display:none;min-height:100vh}
+.screen.active{display:block}
+#auth.active{display:flex;align-items:center;justify-content:center;padding:16px}
+#game{position:fixed;inset:0;overflow:hidden;background:#000}
+#game.active{display:block}
+.hidden{display:none!important}
+.card{background:rgba(255,255,255,.08);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.15);border-radius:18px;padding:18px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+h1,h2,h3{margin:0 0 10px}
+h2{font-size:20px}
+input,select,textarea{background:rgba(0,0,0,.3);border:1px solid rgba(255,255,255,.2);color:#fff;border-radius:10px;padding:10px 12px;font-size:15px;outline:none;font-family:inherit}
+input:focus,textarea:focus{border-color:#ffb347}
+button{background:linear-gradient(135deg,#ff7a59,#ffb347);color:#fff;border:0;border-radius:10px;padding:10px 16px;font-weight:700;cursor:pointer;font-size:14px}
+button:hover{filter:brightness(1.1)}
+button.alt{background:rgba(255,255,255,.15)}
+button.danger{background:linear-gradient(135deg,#e53935,#ff5252)}
+button:disabled{opacity:.4;cursor:not-allowed}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}
+.muted{opacity:.7;font-size:13px}
+.err{color:#ff8a80;min-height:20px;margin:6px 0}
+.topbar{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;padding:14px 18px;background:rgba(0,0,0,.25)}
+.brand{font-size:20px;font-weight:800}
+.lobbyWrap{display:grid;grid-template-columns:1fr 330px;gap:16px;padding:16px}
+.main{display:flex;flex-direction:column;gap:16px;min-width:0}
+.side{display:flex;flex-direction:column;gap:10px;height:calc(100vh - 110px);position:sticky;top:16px}
+.chatBox{flex:1;overflow-y:auto;background:rgba(0,0,0,.25);border-radius:12px;padding:10px;font-size:14px;min-height:120px}
+.msg{margin:4px 0;word-break:break-word}
+.msg.sys{opacity:.6;font-style:italic}
+.item{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.1);flex-wrap:wrap}
+.dot{width:10px;height:10px;border-radius:50%;background:#777}
+.dot.on{background:#4caf50}
+.code{font-family:monospace;background:rgba(0,0,0,.3);padding:6px 10px;border-radius:8px;cursor:pointer;letter-spacing:2px}
+.avatar{width:42px;height:42px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;color:#111;flex-shrink:0}
+.player{display:flex;gap:10px;align-items:center}
+.tag{padding:3px 8px;border-radius:8px;background:rgba(255,255,255,.2);font-size:12px;display:inline-block}
+.tag.ok{background:#2e7d32}
+.tag.red{background:#c62828}
+.kitePrev{width:70px;height:70px;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);margin:0 auto 10px}
+.linePrev{height:8px;border-radius:4px;margin:30px 0 20px}
+.shopItem{text-align:center}
+.adminBtn{position:fixed;bottom:14px;right:14px;opacity:.6;z-index:5}
+.modalBg{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:50;padding:12px}
+.adminCard{width:100%;max-width:980px;max-height:92vh;overflow:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td,th{padding:7px;border-bottom:1px solid rgba(255,255,255,.1);text-align:left}
+tbody tr{cursor:pointer}
+tbody tr:hover{background:rgba(255,255,255,.06)}
+#toasts{position:fixed;top:12px;right:12px;z-index:99;display:flex;flex-direction:column;gap:8px;max-width:320px}
+.toast{background:#222a5c;padding:10px 14px;border-radius:10px;box-shadow:0 6px 18px rgba(0,0,0,.35);animation:fade 4s forwards}
+@keyframes fade{0%,85%{opacity:1}100%{opacity:0}}
+/* jogo */
+#cv{position:fixed;inset:0;width:100%;height:100%;display:block}
+#hud{position:fixed;top:12px;left:12px;padding:12px 14px;min-width:230px;font-size:14px;line-height:1.7;background:rgba(0,0,0,.45);border-radius:14px}
+#hudR{position:fixed;top:12px;right:12px;padding:12px 14px;font-size:14px;line-height:1.7;background:rgba(0,0,0,.45);border-radius:14px}
+#tension{height:10px;background:rgba(255,255,255,.2);border-radius:6px;overflow:hidden;width:200px;margin-top:4px}
+#tBar{height:100%;width:0;background:linear-gradient(90deg,#4caf50,#ffc107,#f44336);transition:width .1s}
+#countdown{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font-size:120px;font-weight:900;text-shadow:0 0 20px #000;pointer-events:none}
+#gameHint{position:fixed;top:45%;left:50%;transform:translate(-50%,-50%);font-size:20px;font-weight:700;text-shadow:0 0 10px #000;pointer-events:none;text-align:center}
+#hMsg{position:fixed;top:35%;left:50%;transform:translateX(-50%);font-size:28px;font-weight:800;text-shadow:0 0 10px #000;pointer-events:none;white-space:nowrap}
+#helpBox{position:fixed;bottom:64px;left:12px;font-size:13px;background:rgba(0,0,0,.45);padding:8px 12px;border-radius:10px;line-height:1.6}
+#gChatWrap{position:fixed;right:12px;bottom:12px;width:300px;height:280px;display:flex;flex-direction:column;gap:6px;background:rgba(0,0,0,.45);border-radius:14px;padding:8px}
+#gChat{flex:1;overflow-y:auto;font-size:13px}
+#gameBtns{position:fixed;bottom:12px;left:12px;display:flex;gap:8px;flex-wrap:wrap}
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div id="auth" class="screen active">
+  <div class="card" style="width:100%;max-width:380px">
+    <h1>🪁 Pipa 3D Online</h1>
+    <p class="muted">Crie sua conta ou entre com nome e senha.</p>
+    <input id="authName" placeholder="Nome de usuário" maxlength="16" style="width:100%;margin:6px 0">
+    <input id="authPass" type="password" placeholder="Senha" style="width:100%;margin:6px 0" onkeydown="if(event.key==='Enter')doAuth('login')">
+    <div class="err" id="authErr"></div>
+    <div class="row">
+      <button onclick="doAuth('login')">Entrar</button>
+      <button class="alt" onclick="doAuth('register')">Criar conta</button>
+    </div>
+  </div>
+  <button class="adminBtn" onclick="openAdmin()">Admin</button>
+</div>
+
+<!-- LOBBY -->
+<div id="lobby" class="screen">
+  <div class="topbar">
+    <div class="brand">🪁 Pipa 3D Online</div>
+    <div id="meInfo"></div>
+    <div class="row">
+      <button onclick="tab('rooms')">🏠 Salas</button>
+      <button onclick="tab('friends')">👥 Amigos</button>
+      <button onclick="tab('shop')">🛒 Loja</button>
+      <button onclick="tab('profile')">👤 Perfil</button>
+      <button class="alt" onclick="logout()">Sair</button>
+    </div>
+  </div>
+  <div class="lobbyWrap">
+    <div class="main">
+      <div id="tab-rooms" class="tabPane">
+        <div class="card">
+          <h2>Criar sala</h2>
+          <div class="row">
+            <input id="rName" placeholder="Nome da sala" maxlength="30">
+            <select id="rMax">
+              <option>2</option><option>3</option><option>4</option><option>5</option>
+              <option selected>6</option><option>7</option><option>8</option><option>9</option><option>10</option>
+            </select>
+            <label class="row"><input type="checkbox" id="rPriv"> Privada</label>
+            <button onclick="createRoom()">Criar sala</button>
+          </div>
+        </div>
+        <div class="card" style="margin-top:16px">
+          <h2>Entrar com código</h2>
+          <div class="row">
+            <input id="joinCode" placeholder="Código de 5 caracteres" maxlength="5">
+            <button onclick="joinCode($('joinCode').value)">Entrar</button>
+          </div>
+        </div>
+        <div class="card" style="margin-top:16px">
+          <h2>Salas públicas</h2>
+          <div id="roomList" class="grid"></div>
+        </div>
+      </div>
+
+      <div id="tab-friends" class="tabPane hidden">
+        <div class="card">
+          <h2>Adicionar amigo</h2>
+          <div class="row">
+            <input id="fName" placeholder="Nome do amigo" maxlength="16">
+            <button onclick="addFriend()">Adicionar</button>
+          </div>
+        </div>
+        <div class="card" style="margin-top:16px"><h2>Convites para sala</h2><div id="inviteList"></div></div>
+        <div class="card" style="margin-top:16px"><h2>Pedidos de amizade</h2><div id="reqList"></div></div>
+        <div class="card" style="margin-top:16px"><h2>Seus amigos</h2><div id="friendList"></div></div>
+      </div>
+
+      <div id="tab-shop" class="tabPane hidden">
+        <div class="card"><h2>🪁 Pipas</h2><div id="kiteShop" class="grid"></div></div>
+        <div class="card" style="margin-top:16px"><h2>🧵 Linhas</h2><div id="lineShop" class="grid"></div></div>
+      </div>
+
+      <div id="tab-profile" class="tabPane hidden">
+        <div class="card">
+          <div class="row">
+            <div id="pAvatar" class="avatar" style="width:80px;height:80px;font-size:34px"></div>
+            <div><h2 id="pName" style="margin:0"></h2><div class="muted" id="pId"></div></div>
+          </div>
+          <p class="muted" style="margin-top:14px">Bio</p>
+          <textarea id="pBio" rows="3" maxlength="120" style="width:100%"></textarea>
+          <div class="row" style="margin-top:10px">
+            <label class="row">Cor <input type="color" id="pColor"></label>
+            <button onclick="saveProfile()">Salvar perfil</button>
+          </div>
+          <div class="row" style="margin-top:14px">
+            <span class="tag">🪙 <span id="pCoins"></span> moedas</span>
+            <span class="tag">Voos: <span id="pFlights"></span></span>
+            <span class="tag">Melhor tempo: <span id="pBest"></span>s</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <aside class="card side">
+      <h3>Chat do lobby</h3>
+      <div id="lobbyChat" class="chatBox"></div>
+      <div class="row">
+        <input id="lobbyIn" style="flex:1;min-width:0" placeholder="Mensagem" maxlength="200" onkeydown="if(event.key==='Enter')sendLobbyChat()">
+        <button onclick="sendLobbyChat()">Enviar</button>
+      </div>
+    </aside>
+  </div>
+  <button class="adminBtn" onclick="openAdmin()">Admin</button>
+</div>
+
+<!-- SALA DE ESPERA -->
+<div id="room" class="screen">
+  <div class="topbar">
+    <div>
+      <div class="brand" id="rTitle"></div>
+      <span class="code" id="rCode" onclick="copyCode()"></span>
+    </div>
+    <button class="alt" onclick="leaveRoomLocal()">Sair da sala</button>
+  </div>
+  <div class="lobbyWrap">
+    <div class="main">
+      <div class="card">
+        <h2>Jogadores <span id="rCount" class="muted"></span></h2>
+        <div id="rPlayers" class="grid"></div>
+      </div>
+      <div class="card">
+        <h2>Chamar amigos</h2>
+        <div id="rInvite" class="row"></div>
+      </div>
+      <div class="card row">
+        <button id="btnReady" onclick="toggleReady()">Estou pronto</button>
+        <button id="btnMic" class="alt" onclick="toggleMic()">🎤 Ativar microfone</button>
+        <button id="btnStart" onclick="startMatch()">▶ Iniciar partida</button>
+      </div>
+    </div>
+    <aside class="card side">
+      <h3>Chat da sala</h3>
+      <div id="roomChat" class="chatBox"></div>
+      <div class="row">
+        <input id="rIn" style="flex:1;min-width:0" placeholder="Mensagem" maxlength="200" onkeydown="if(event.key==='Enter')sendRoomChat()">
+        <button onclick="sendRoomChat()">Enviar</button>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<!-- JOGO -->
+<div id="game" class="screen">
+  <canvas id="cv"></canvas>
+  <div id="hud">
+    <div><b id="hModel"></b></div>
+    <div>Linha: <span id="hLine"></span></div>
+    <div>Comprimento: <span id="hLen"></span></div>
+    <div>Vento: <span id="hWind"></span></div>
+    <div>Altura: <span id="hAlt"></span></div>
+    <div>Tensão:</div>
+    <div id="tension"><div id="tBar"></div></div>
+  </div>
+  <div id="hudR">
+    <div>⏱ <span id="hTime">0s</span> no ar</div>
+    <div class="muted">Jogadores: <span id="hPlayers"></span></div>
+  </div>
+  <div id="helpBox">
+    <b>A / D</b> direcionar · <b>W</b> puxar linha · <b>S</b> soltar linha · <b>Mouse</b> olhar (clique na tela)
+  </div>
+  <div id="countdown" class="hidden"></div>
+  <div id="gameHint" class="hidden">Clique na tela para olhar com o mouse<br><span class="muted">ESC libera o mouse</span></div>
+  <div id="hMsg"></div>
+  <div id="gChatWrap">
+    <div id="gChat"></div>
+    <input id="gChatIn" placeholder="Falar no chat (Enter)" maxlength="200" onkeydown="if(event.key==='Enter'){gChatSend();}">
+  </div>
+  <div id="gameBtns">
+    <button id="gMic" class="alt" onclick="toggleMic()">🎤 Ativar microfone</button>
+    <button class="alt" onclick="leaveGame()">Sair da partida</button>
+    <button id="gEnd" class="danger hidden" onclick="endMatch()">Encerrar para todos</button>
+  </div>
+</div>
+
+<!-- ADMIN -->
+<div id="admin" class="modalBg hidden">
+  <div class="card adminCard">
+    <div class="row" style="justify-content:space-between">
+      <h2>🛡️ Painel Admin <span class="muted">· online: <span id="aOnline">0</span></span></h2>
+      <div class="row">
+        <button onclick="loadAdmin()">Atualizar</button>
+        <button class="alt" onclick="$('admin').classList.add('hidden')">Fechar</button>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:10px">
+      <h3>Ações em usuário</h3>
+      <div class="row">
+        <input id="aTarget" placeholder="Nome do usuário" maxlength="16">
+        <input id="aMin" type="number" min="0" placeholder="minutos" style="width:110px">
+        <input id="aCoins" type="number" min="0" placeholder="moedas" style="width:110px">
+      </div>
+      <div class="row" style="margin-top:10px">
+        <button class="danger" onclick="adminAct('ban',{on:true})">🚫 Banir</button>
+        <button class="alt" onclick="adminAct('ban',{on:false})">Desbanir</button>
+        <button onclick="adminAct('suspend',{minutes:+$('aMin').value||0})">⏸ Suspender</button>
+        <button class="alt" onclick="adminAct('suspend',{minutes:0})">Tirar suspensão</button>
+        <button onclick="adminAct('kick')">👢 Expulsar</button>
+        <button onclick="adminAct('unlockAll')">🔓 Unlock ALL</button>
+        <button class="alt" onclick="adminAct('setCoins',{coins:+$('aCoins').value||0})">🪙 Definir moedas</button>
+        <button class="danger" onclick="deleteUser()">🗑 Excluir conta</button>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:10px">
+      <h3>Usuários <span class="muted">(clique para selecionar)</span></h3>
+      <div style="overflow-x:auto">
+        <table>
+          <thead><tr><th>Nome</th><th>ID</th><th>Moedas</th><th>Voos</th><th>Online</th><th>Status</th></tr></thead>
+          <tbody id="aUsers"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:10px">
+      <h3>Salas ativas</h3>
+      <div style="overflow-x:auto">
+        <table>
+          <thead><tr><th>Código</th><th>Nome</th><th>Host</th><th>Jogadores</th><th>Estado</th><th></th></tr></thead>
+          <tbody id="aRooms"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:10px">
+      <h3>Anúncio para todos</h3>
+      <div class="row">
+        <input id="aBroad" style="flex:1" placeholder="Mensagem global" maxlength="300">
+        <button onclick="broadcast()">📢 Enviar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toasts"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="/socket.io/socket.io.js"></script>
+<script>
+/* ===================== DADOS ===================== */
+const KITES = [
+  { id: 'classica', name: 'Clássica', price: 0,    lift: 1.00, aoa: 0.35, w: 1.0, h: 1.0, colors: ['#e53935', '#fafafa', '#e53935', '#fafafa'] },
+  { id: 'diamante', name: 'Diamante', price: 150,  lift: 1.10, aoa: 0.33, w: 1.1, h: 1.1, colors: ['#1e88e5', '#90caf9', '#ffffff', '#0d47a1'] },
+  { id: 'dragao',   name: 'Dragão',   price: 300,  lift: 1.15, aoa: 0.34, w: 0.9, h: 1.5, colors: ['#2e7d32', '#fdd835', '#1b5e20', '#ffee58'] },
+  { id: 'aguia',    name: 'Águia',    price: 500,  lift: 1.20, aoa: 0.36, w: 1.4, h: 0.9, colors: ['#6d4c41', '#fff8e1', '#ffb300', '#4e342e'] },
+  { id: 'arcoiris', name: 'Arco-íris',price: 800,  lift: 1.25, aoa: 0.34, w: 1.1, h: 1.2, colors: ['#ff1744', '#ffea00', '#00e676', '#2979ff'] },
+  { id: 'ninja',    name: 'Ninja',    price: 1200, lift: 1.35, aoa: 0.30, w: 0.8, h: 1.1, colors: ['#111111', '#e53935', '#111111', '#333333'] }
+];
+const LINES = [
+  { id: 'comum',     name: 'Comum',     price: 0,   str: 14, color: 0xdddddd },
+  { id: 'reforcada', name: 'Reforçada', price: 200, str: 25, color: 0xffe066 },
+  { id: 'kevlar',    name: 'Kevlar',    price: 600, str: 45, color: 0x7af0ff }
+];
+const kiteById = id => KITES.find(k => k.id === id) || KITES[0];
+const lineById = id => LINES.find(l => l.id === id) || LINES[0];
+
+/* ===================== UTILIDADES ===================== */
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function show(id) { document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === id)); }
+function tab(name) { ['rooms', 'friends', 'shop', 'profile'].forEach(t => $('tab-' + t).classList.toggle('hidden', t !== name)); if (name === 'shop' || name === 'profile') renderShop(), renderProfile(); }
+function toast(text) {
+  const d = document.createElement('div');
+  d.className = 'toast';
+  d.textContent = text;
+  $('toasts').appendChild(d);
+  setTimeout(() => d.remove(), 4000);
+}
+
+/* ===================== ESTADO ===================== */
+const socket = io();
+let me = null, myRoom = null, roomState = null;
+let friendsData = { friends: [], requests: [] };
+let invites = [];
+
+/* ===================== LOGIN ===================== */
+function doAuth(type) {
+  socket.emit('auth:' + type, { name: $('authName').value, password: $('authPass').value }, r => {
+    if (r.error) return ($('authErr').textContent = r.error);
+    localStorage.setItem('pipaToken', r.token);
+    enterLobby(r.profile);
+  });
+}
+function logout() {
+  socket.emit('auth:logout', { token: localStorage.getItem('pipaToken') }, () => {});
+  localStorage.removeItem('pipaToken');
+  location.reload();
+}
+const savedToken = localStorage.getItem('pipaToken');
+if (savedToken) {
+  socket.emit('auth:resume', { token: savedToken }, r => {
+    if (r && r.ok) enterLobby(r.profile);
+    else localStorage.removeItem('pipaToken');
+  });
+}
+function enterLobby(p) {
+  me = p;
+  show('lobby');
+  tab('rooms');
+  renderMe();
+  renderShop();
+  renderProfile();
+  socket.emit('room:list', {}, r => renderRooms(r.rooms));
+}
+
+/* ===================== LOBBY ===================== */
+function renderMe() {
+  if (!me) return;
+  $('meInfo').innerHTML = `<b>${esc(me.name)}</b> · ID #${me.id} · 🪙 ${me.coins}`;
+}
+function renderRooms(list) {
+  const box = $('roomList');
+  box.innerHTML = list.length ? '' : '<p class="muted">Nenhuma sala pública no momento. Crie uma!</p>';
+  list.forEach(r => {
+    const d = document.createElement('div');
+    d.className = 'card';
+    d.innerHTML = `<h3>${esc(r.name)}</h3><p class="muted">Host: ${esc(r.host)} · ${r.players.length}/${r.max} jogadores</p>
+      <div class="row"><span class="code">${esc(r.code)}</span><button onclick="joinCode('${esc(r.code)}')">Entrar</button></div>`;
+    box.appendChild(d);
+  });
+}
+function createRoom() {
+  socket.emit('room:create', { name: $('rName').value, max: +$('rMax').value, isPrivate: $('rPriv').checked }, r => {
+    if (r.error) toast(r.error);
+  });
+}
+function joinCode(code) {
+  socket.emit('room:join', { code: String(code).trim().toUpperCase() }, r => {
+    if (r && r.error) toast(r.error);
+  });
+}
+function addFriend() {
+  socket.emit('friend:request', { to: $('fName').value.trim() }, r => toast(r.error || 'Pedido de amizade enviado!'));
+  $('fName').value = '';
+}
+function acceptFriend(name) { socket.emit('friend:accept', { from: name }, () => {}); }
+function declineFriend(name) { socket.emit('friend:decline', { from: name }, () => {}); }
+function removeFriend(name) { socket.emit('friend:remove', { name }, () => {}); }
+
+function renderFriends() {
+  const f = friendsData;
+  $('reqList').innerHTML = f.requests.length ? '' : '<p class="muted">Nenhum pedido.</p>';
+  f.requests.forEach(n => {
+    $('reqList').insertAdjacentHTML('beforeend',
+      `<div class="item"><b>${esc(n)}</b><span style="flex:1"></span>
+       <button onclick="acceptFriend('${esc(n)}')">Aceitar</button>
+       <button class="alt" onclick="declineFriend('${esc(n)}')">Recusar</button></div>`);
+  });
+  $('friendList').innerHTML = f.friends.length ? '' : '<p class="muted">Adicione amigos pelo nome.</p>';
+  f.friends.forEach(fr => {
+    $('friendList').insertAdjacentHTML('beforeend',
+      `<div class="item"><span class="dot ${fr.online ? 'on' : ''}"></span><b>${esc(fr.name)}</b>
+       <span class="muted">${fr.online ? 'online' : 'offline'}</span><span style="flex:1"></span>
+       <button onclick="inviteFriend('${esc(fr.name)}')" ${fr.online ? '' : 'disabled'}>📞 Chamar</button>
+       <button class="alt" onclick="removeFriend('${esc(fr.name)}')">Remover</button></div>`);
+  });
+  renderInvites();
+  if (myRoom && roomState) renderRoomInvite();
+}
+function renderInvites() {
+  $('inviteList').innerHTML = invites.length ? '' : '<p class="muted">Nenhum convite.</p>';
+  invites.forEach((iv, i) => {
+    $('inviteList').insertAdjacentHTML('beforeend',
+      `<div class="item"><b>${esc(iv.from)}</b> chamou você para <b>${esc(iv.roomName)}</b><span style="flex:1"></span>
+       <button onclick="acceptInvite(${i})">Entrar</button>
+       <button class="alt" onclick="invites.splice(${i},1);renderInvites()">Ignorar</button></div>`);
+  });
+}
+function acceptInvite(i) {
+  const iv = invites[i];
+  invites.splice(i, 1);
+  renderInvites();
+  joinCode(iv.code);
+}
+function inviteFriend(name) {
+  const go = () => socket.emit('invite', { to: name }, r => toast(r.error || 'Convite enviado! 📞'));
+  if (myRoom) return go();
+  socket.emit('room:create', { name: 'Sala de ' + me.name, max: 10 }, r => {
+    if (r.error) return toast(r.error);
+    setTimeout(go, 150);
+  });
+}
+
+function shopHTML(type, list) {
+  const owned = me[type];
+  const sel = type === 'kites' ? me.selectedKite : me.selectedLine;
+  return list.map(it => {
+    const has = owned.includes(it.id), eq = sel === it.id;
+    const prev = type === 'kites'
+      ? `<div class="kitePrev" style="background:linear-gradient(135deg,${it.colors[0]},${it.colors[1]})"></div>`
+      : `<div class="linePrev" style="background:#${it.color.toString(16).padStart(6, '0')}"></div>`;
+    const info = type === 'lines' ? `Força ${it.str}` : `Sustentação x${it.lift}`;
+    const btn = !has
+      ? `<button onclick="buy('${type}','${it.id}')">🪙 ${it.price}</button>`
+      : eq ? `<span class="tag ok">Equipado</span>`
+      : `<button class="alt" onclick="equip('${type}','${it.id}')">Equipar</button>`;
+    return `<div class="card shopItem">${prev}<h3>${it.name}</h3><p class="muted">${info}</p>${btn}</div>`;
+  }).join('');
+}
+function renderShop() {
+  if (!me) return;
+  $('kiteShop').innerHTML = shopHTML('kites', KITES);
+  $('lineShop').innerHTML = shopHTML('lines', LINES);
+}
+function buy(type, item) { socket.emit('shop:buy', { type, item }, r => toast(r.error || 'Comprado! 🎉')); }
+function equip(type, item) { socket.emit('shop:equip', { type, item }, r => toast(r.error || 'Equipado!')); }
+
+function renderProfile() {
+  if (!me) return;
+  $('pAvatar').textContent = me.name[0].toUpperCase();
+  $('pAvatar').style.background = me.color;
+  $('pName').textContent = me.name;
+  $('pId').textContent = 'ID #' + me.id;
+  $('pBio').value = me.bio;
+  $('pColor').value = me.color;
+  $('pCoins').textContent = me.coins;
+  $('pFlights').textContent = me.flights;
+  $('pBest').textContent = me.bestTime;
+}
+function saveProfile() {
+  socket.emit('profile:update', { bio: $('pBio').value, color: $('pColor').value }, r => toast(r.error || 'Perfil salvo!'));
+}
+
+function sendLobbyChat() {
+  const t = $('lobbyIn').value.trim();
+  if (t) socket.emit('chat:lobby', { text: t });
+  $('lobbyIn').value = '';
+}
+function addChat(boxId, m) {
+  const b = $(boxId);
+  const d = document.createElement('div');
+  d.className = 'msg' + (m.sys ? ' sys' : '');
+  d.innerHTML = `<b>${esc(m.name)}:</b> ${esc(m.text)}`;
+  b.appendChild(d);
+  b.scrollTop = b.scrollHeight;
+}
+function sendRoomChat() {
+  const t = $('rIn').value.trim();
+  if (t) socket.emit('chat:room', { text: t });
+  $('rIn').value = '';
+}
+function gChatSend() {
+  const i = $('gChatIn');
+  const t = i.value.trim();
+  if (t) socket.emit('chat:room', { text: t });
+  i.value = '';
+  i.blur();
+}
+
+/* ===================== SALA ===================== */
+function renderRoom() {
+  if (!roomState || !me) return;
+  $('rTitle').textContent = roomState.name;
+  $('rCode').textContent = 'Código: ' + roomState.code;
+  const isHost = roomState.host === me.name;
+  const myP = roomState.players.find(p => p.name === me.name);
+  $('rPlayers').innerHTML = roomState.players.map(p => `
+    <div class="card player" style="border-color:${esc(p.color)}">
+      <div class="avatar" style="background:${esc(p.color)}">${esc(p.name[0].toUpperCase())}</div>
+      <div><b>${esc(p.name)}</b> ${p.name === roomState.host ? '👑' : ''}
+      <div class="muted">${p.ready ? '✅ Pronto' : '⏳ Aguardando'} · ${esc(kiteById(p.kite).name)}</div></div>
+    </div>`).join('');
+  $('rCount').textContent = `(${roomState.players.length}/${roomState.max})`;
+  $('btnReady').textContent = myP && myP.ready ? 'Não estou pronto' : 'Estou pronto';
+  $('btnStart').classList.toggle('hidden', !isHost);
+  renderRoomInvite();
+  connectPeers();
+}
+function renderRoomInvite() {
+  if (!roomState) return;
+  const list = friendsData.friends.filter(f => f.online && !roomState.players.some(p => p.name === f.name));
+  $('rInvite').innerHTML = list.length
+    ? list.map(f => `<button class="alt" onclick="inviteFriend('${esc(f.name)}')">📞 ${esc(f.name)}</button>`).join('')
+    : '<span class="muted">Nenhum amigo online disponível. Adicione amigos na aba Amigos.</span>';
+}
+function toggleReady() {
+  const myP = roomState.players.find(p => p.name === me.name);
+  socket.emit('room:ready', { ready: !(myP && myP.ready) });
+}
+function startMatch() { socket.emit('game:start', {}, r => { if (r && r.error) toast(r.error); }); }
+function endMatch() { socket.emit('game:end', {}, r => { if (r && r.error) toast(r.error); }); }
+function copyCode() {
+  if (roomState && navigator.clipboard) navigator.clipboard.writeText(roomState.code);
+  toast('Código copiado!');
+}
+function leaveRoomLocal() {
+  socket.emit('room:leave', {}, () => {});
+  leaveLocal();
+}
+function leaveLocal() {
+  myRoom = null;
+  roomState = null;
+  stopGame();
+  closeAllPeers();
+  if (localStream) { localStream.getTracks().forEach(t => t.stop()); localStream = null; }
+  micOn = false;
+  updateMicBtns();
+  show('lobby');
+  tab('rooms');
+  socket.emit('room:list', {}, r => renderRooms(r.rooms));
+}
+
+/* ===================== VOZ (WebRTC) ===================== */
+let localStream = null, micOn = false;
+const peers = {};
+
+async function toggleMic() {
+  if (!micOn) {
+    try {
+      localStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      micOn = true;
+    } catch (e) {
+      return toast('Não consegui acessar o microfone. Verifique as permissões.');
+    }
+  } else {
+    localStream.getTracks().forEach(t => t.stop());
+    localStream = null;
+    micOn = false;
+  }
+  closeAllPeers();
+  connectPeers();
+  updateMicBtns();
+}
+function updateMicBtns() {
+  const txt = micOn ? '🎤 Microfone ligado' : '🎤 Ativar microfone';
+  ['btnMic', 'gMic'].forEach(id => { if ($(id)) $(id).textContent = txt; });
+}
+function connectPeers() {
+  if (!roomState || !me) return;
+  const names = roomState.players.map(p => p.name).filter(n => n !== me.name);
+  Object.keys(peers).forEach(n => { if (!names.includes(n)) closePeer(n); });
+  names.forEach(n => { if (!peers[n] && me.name < n) makePeer(n, true); });
+}
+function makePeer(name, initiator) {
+  closePeer(name);
+  const pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
+  peers[name] = pc;
+  if (localStream) localStream.getTracks().forEach(t => pc.addTrack(t, localStream));
+  else pc.addTransceiver('audio', { direction: 'recvonly' });
+  pc.onicecandidate = e => { if (e.candidate) socket.emit('rtc', { to: name, data: { ice: e.candidate } }); };
+  pc.ontrack = e => {
+    let a = $('aud_' + name);
+    if (!a) {
+      a = document.createElement('audio');
+      a.id = 'aud_' + name;
+      a.autoplay = true;
+      document.body.appendChild(a);
+    }
+    a.srcObject = e.streams[0];
+  };
+  pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed') closePeer(name); };
+  if (initiator) {
+    pc.createOffer()
+      .then(o => pc.setLocalDescription(o))
+      .then(() => socket.emit('rtc', { to: name, data: { sdp: pc.localDescription } }))
+      .catch(() => {});
+  }
+}
+function closePeer(name) {
+  if (peers[name]) { peers[name].close(); delete peers[name]; }
+  const a = $('aud_' + name);
+  if (a) a.remove();
+}
+function closeAllPeers() { Object.keys(peers).forEach(closePeer); }
+
+socket.on('rtc', async ({ from, data }) => {
+  try {
+    if (data.sdp) {
+      if (data.sdp.type === 'offer') {
+        makePeer(from, false);
+        const pc = peers[from];
+        await pc.setRemoteDescription(data.sdp);
+        const ans = await pc.createAnswer();
+        await pc.setLocalDescription(ans);
+        socket.emit('rtc', { to: from, data: { sdp: pc.localDescription } });
+      } else if (peers[from]) {
+        await peers[from].setRemoteDescription(data.sdp);
+      }
+    } else if (data.ice && peers[from]) {
+      peers[from].addIceCandidate(data.ice).catch(() => {});
+    }
+  } catch (e) { /* ignora sinais atrasados */ }
+});
+
+/* ===================== EVENTOS DO SERVIDOR ===================== */
+socket.on('profile', p => { me = p; renderMe(); renderShop(); renderProfile(); });
+socket.on('roomList', list => { if (!myRoom) renderRooms(list); });
+socket.on('friends', d => { friendsData = d; renderFriends(); });
+socket.on('toast', t => toast(t));
+socket.on('announce', t => toast('📢 ' + t));
+socket.on('invite', d => {
+  invites.push(d);
+  renderInvites();
+  toast(d.from + ' chamou você para a sala ' + d.roomName);
+});
+socket.on('joined', r => {
+  myRoom = r.code;
+  roomState = r;
+  show('room');
+  $('roomChat').innerHTML = '';
+  renderRoom();
+});
+socket.on('room', r => {
+  if (!myRoom || r.code !== myRoom) return;
+  roomState = r;
+  if (G) { connectPeers(); return; }
+  renderRoom();
+});
+socket.on('roomChat', m => { addChat('roomChat', m); addChat('gChat', m); });
+socket.on('lobbyChat', m => addChat('lobbyChat', m));
+socket.on('playerLeft', name => {
+  if (G && G.remote[name]) {
+    const r = G.remote[name];
+    G.kiteMeshes[name].visible = false;
+    G.bodies[name].visible = false;
+    G.ropes[name].line.visible = false;
+    delete G.remote[name];
+  }
+  closePeer(name);
+});
+socket.on('gameStart', d => startGame(d));
+socket.on('gameEnd', () => {
+  const secs = G ? G.flightSec : 0;
+  if (G) socket.emit('round:end', { seconds: secs }, () => {});
+  stopGame();
+  if (myRoom) show('room');
+  if (roomState) renderRoom();
+  toast('Partida encerrada.');
+});
+socket.on('kiteState', s => {
+  if (!G || !G.remote[s.name]) return;
+  const r = G.remote[s.name];
+  r.target.set(s.p[0], s.p[1], s.p[2]);
+  r.hand.set(s.h[0], s.h[1], s.h[2]);
+  r.len = s.len;
+  r.broken = s.b;
+  r.steer = s.st;
+  r.seen = true;
+});
+socket.on('roomClosed', msg => {
+  toast(msg);
+  leaveLocal();
+});
+socket.on('kicked', msg => {
+  alert(msg);
+  localStorage.removeItem('pipaToken');
+  location.reload();
+});
+
+/* ===================== ADMIN ===================== */
+function openAdmin() {
+  const pw = prompt('Digite a senha do painel admin:');
+  if (pw === null) return;
+  if (!confirm('Pedido de permissão: deseja abrir o menu admin?')) return;
+  socket.emit('admin:login', { password: pw }, r => {
+    if (r.error) return toast(r.error);
+    $('admin').classList.remove('hidden');
+    loadAdmin();
+  });
+}
+function loadAdmin() {
+  socket.emit('admin:data', {}, r => {
+    if (r.error) return toast(r.error);
+    renderAdmin(r);
+  });
+}
+function renderAdmin(r) {
+  $('aOnline').textContent = r.online;
+  $('aUsers').innerHTML = r.users.map(u => {
+    const status = u.banned ? '<span class="tag red">Banido</span>'
+      : (u.suspendedUntil > Date.now() ? '<span class="tag">Suspenso</span>' : '<span class="tag ok">Ativo</span>');
+    return `<tr onclick="$('aTarget').value='${esc(u.name)}'">
+      <td>${esc(u.name)}</td><td>#${u.id}</td><td>${u.coins}</td><td>${u.flights}</td>
+      <td>${u.online ? '🟢' : '⚪'}</td><td>${status}</td></tr>`;
+  }).join('') || '<tr><td colspan="6" class="muted">Nenhum usuário.</td></tr>';
+  $('aRooms').innerHTML = r.rooms.map(x => `<tr>
+      <td>${esc(x.code)}</td><td>${esc(x.name)}</td><td>${esc(x.host)}</td>
+      <td>${x.players}/${x.max}</td><td>${esc(x.state)}</td>
+      <td><button class="danger" onclick="closeRoom('${esc(x.code)}')">Fechar</button></td></tr>`).join('')
+    || '<tr><td colspan="6" class="muted">Nenhuma sala.</td></tr>';
+}
+function adminAct(action, extra) {
+  const name = $('aTarget').value.trim();
+  if (!name) return toast('Digite o nome do usuário.');
+  socket.emit('admin:' + action, Object.assign({ name }, extra || {}), r => {
+    toast(r.error || 'Feito ✅');
+    loadAdmin();
+  });
+}
+function deleteUser() {
+  const name = $('aTarget').value.trim();
+  if (!name) return toast('Digite o nome do usuário.');
+  if (!confirm('Excluir a conta de ' + name + ' permanentemente?')) return;
+  socket.emit('admin:deleteUser', { name }, r => { toast(r.error || 'Conta excluída'); loadAdmin(); });
+}
+function closeRoom(code) {
+  socket.emit('admin:closeRoom', { code }, r => { toast(r.error || 'Sala fechada'); loadAdmin(); });
+}
+function broadcast() {
+  const text = $('aBroad').value.trim();
+  if (!text) return;
+  socket.emit('admin:broadcast', { text }, () => { $('aBroad').value = ''; });
+}
+
+/* ===================== JOGO 3D ===================== */
+let renderer = null, scene = null, camera = null, G = null;
+let keys = {}, yaw = 0, pitch = 0;
+const RN = 12;
+const cv = $('cv');
+
+function mulberry(seed) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s + 0x6D2B79F5) >>> 0;
+    let t = s;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function initThree() {
+  if (renderer) return;
+  renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x8fd3ff);
+  scene.fog = new THREE.Fog(0x8fd3ff, 150, 520);
+  camera = new THREE.PerspectiveCamera(70, 1, 0.1, 900);
+  camera.rotation.order = 'YXZ';
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x3d6b2f, 0.9));
+  const sun = new THREE.DirectionalLight(0xfff1d6, 0.9);
+  sun.position.set(60, 120, 40);
+  scene.add(sun);
+
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(1200, 1200), new THREE.MeshLambertMaterial({ color: 0x5aa84a }));
+  ground.rotation.x = -Math.PI / 2;
+  scene.add(ground);
+
+  const trunkM = new THREE.MeshLambertMaterial({ color: 0x6b4423 });
+  const leafM = new THREE.MeshLambertMaterial({ color: 0x2e7d32 });
+  for (let i = 0; i < 140; i++) {
+    const a = Math.random() * Math.PI * 2, d = 120 + Math.random() * 280;
+    const x = Math.cos(a) * d, z = Math.sin(a) * d;
+    const t = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.6, 4, 6), trunkM);
+    t.position.set(x, 2, z);
+    const l = new THREE.Mesh(new THREE.ConeGeometry(3, 7, 7), leafM);
+    l.position.set(x, 7, z);
+    scene.add(t, l);
+  }
+  const cloudM = new THREE.MeshLambertMaterial({ color: 0xffffff });
+  for (let i = 0; i < 30; i++) {
+    const c = new THREE.Group();
+    for (let j = 0; j < 4; j++) {
+      const s = new THREE.Mesh(new THREE.SphereGeometry(6 + Math.random() * 5, 8, 6), cloudM);
+      s.position.set(j * 7 - 10 + Math.random() * 3, Math.random() * 2, Math.random() * 4);
+      c.add(s);
+    }
+    c.position.set((Math.random() - 0.5) * 600, 90 + Math.random() * 60, (Math.random() - 0.5) * 600);
+    scene.add(c);
+  }
+  resize();
+  window.addEventListener('resize', resize);
+  requestAnimationFrame(loop);
+}
+function resize() {
+  if (!renderer) return;
+  const w = window.innerWidth, h = window.innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+
+function buildKite(id) {
+  const m = kiteById(id);
+  const g = new THREE.Group();
+  const c = m.colors.map(h => new THREE.Color(h));
+  const pts = {
+    top: [0, 1.1 * m.h, 0],
+    left: [-0.7 * m.w, 0.15, 0],
+    right: [0.7 * m.w, 0.15, 0],
+    bottom: [0, -1.0 * m.h, 0],
+    center: [0, 0.15, 0]
+  };
+  const tris = [['top', 'left', 'center', 0], ['top', 'center', 'right', 1], ['left', 'bottom', 'center', 2], ['center', 'bottom', 'right', 3]];
+  const verts = [], cols = [];
+  tris.forEach(([a, b, cc, ci]) => {
+    [a, b, cc].forEach(k => {
+      verts.push(pts[k][0], pts[k][1], pts[k][2]);
+      cols.push(c[ci].r, c[ci].g, c[ci].b);
+    });
+  });
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+  geo.computeVertexNormals();
+  g.add(new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })));
+  g.add(new THREE.Line(
+    new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(...pts.top), new THREE.Vector3(...pts.bottom)]),
+    new THREE.LineBasicMaterial({ color: 0x222222 })
+  ));
+  const tailPts = [];
+  for (let i = 0; i <= 8; i++) tailPts.push(new THREE.Vector3(Math.sin(i) * 0.15, -1.0 * m.h - i * 0.22, 0));
+  g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(tailPts), new THREE.LineBasicMaterial({ color: c[0] })));
+  return g;
+}
+
+function nameSprite(text) {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 64;
+  const x = c.getContext('2d');
+  x.fillStyle = 'rgba(0,0,0,.5)';
+  x.fillRect(0, 0, 256, 64);
+  x.fillStyle = '#fff';
+  x.font = 'bold 30px sans-serif';
+  x.textAlign = 'center';
+  x.fillText(String(text).slice(0, 14), 128, 44);
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c) }));
+  s.scale.set(2.2, 0.55, 1);
+  return s;
+}
+function buildBody(p) {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.32, 1.2, 8), new THREE.MeshLambertMaterial({ color: new THREE.Color(p.color) }));
+  body.position.y = 0.9;
+  g.add(body);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), new THREE.MeshLambertMaterial({ color: 0xf1c27d }));
+  head.position.y = 1.7;
+  g.add(head);
+  const label = nameSprite(p.name);
+  label.position.y = 2.3;
+  g.add(label);
+  return g;
+}
+function makeRope(color) {
+  const arr = new Float32Array((RN + 1) * 3);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(arr, 3));
+  const line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color }));
+  line.frustumCulled = false;
+  return { geo, line, arr };
+}
+function setRope(rope, a, b, visible) {
+  rope.line.visible = visible;
+  if (!visible) return;
+  const d = a.distanceTo(b);
+  const sag = Math.min(3, d * 0.03);
+  for (let i = 0; i <= RN; i++) {
+    const t = i / RN;
+    rope.arr[i * 3] = a.x + (b.x - a.x) * t;
+    rope.arr[i * 3 + 1] = a.y + (b.y - a.y) * t - sag * Math.sin(Math.PI * t);
+    rope.arr[i * 3 + 2] = a.z + (b.z - a.z) * t;
+  }
+  rope.geo.attributes.position.needsUpdate = true;
+}
+function orient(mesh, pos, hand, roll) {
+  mesh.position.copy(pos);
+  mesh.lookAt(hand);
+  mesh.rotateZ(roll);
+}
+
+/* Vento compartilhado: mesma semente = mesmo vento para todos */
+function windAt(x, y, z, t) {
+  const h = Math.max(0.5, Math.min(1.6, Math.pow(Math.max(y, 1) / 10, 0.25)));
+  const gust = 1 + 0.25 * Math.sin(t * 0.6) + 0.12 * Math.sin(t * 2.1 + x * 0.05);
+  const s = G.windSpeed * h * gust;
+  return new THREE.Vector3(G.wdir.x * s, 0.4 * Math.sin(t * 1.3 + z * 0.07) * s * 0.15, G.wdir.z * s);
+}
+
+/* Física da pipa: sustentação, arrasto, gravidade, linha inextensível */
+function stepKite(K, dt, anchor, t) {
+  const up = new THREE.Vector3(0, 1, 0);
+  const wind = windAt(K.p.x, K.p.y, K.p.z, t);
+  const rel = wind.sub(K.v);
+  const sp = rel.length() || 0.0001;
+  const wd = rel.clone().multiplyScalar(1 / sp);
+
+  const liftDir = up.clone().sub(wd.clone().multiplyScalar(wd.dot(up)));
+  if (liftDir.lengthSq() < 1e-4) liftDir.set(0, 1, 0); else liftDir.normalize();
+  const aoa = Math.min(0.9, Math.max(0.05, K.model.aoa + K.steer * 0.2));
+  const liftF = liftDir.multiplyScalar(0.4 * K.model.lift * sp * sp * Math.sin(aoa));
+  const dragF = rel.clone().multiplyScalar(0.05 * sp);
+
+  const side = wd.clone().cross(up);
+  if (side.lengthSq() > 1e-4) side.normalize().multiplyScalar(K.steer * 0.3 * sp); else side.set(0, 0, 0);
+
+  const F = liftF.add(dragF).add(side).add(new THREE.Vector3(0, -5.88, 0));
+  K.v.addScaledVector(F, dt / 0.6);
+  K.p.addScaledVector(K.v, dt);
+
+  let tension = 0;
+  if (K.len !== null) {
+    const d = K.p.clone().sub(anchor);
+    const dl = d.length();
+    if (dl > K.len) {
+      const n = d.multiplyScalar(1 / dl);
+      K.p.copy(anchor).addScaledVector(n, K.len);
+      const vr = K.v.dot(n);
+      tension = Math.max(0, F.dot(n)) + Math.max(0, vr) * 0.6 / dt;
+      if (vr > 0) K.v.addScaledVector(n, -vr);
+    }
+  }
+  if (K.p.y < 0.4) {
+    K.p.y = 0.4;
+    if (K.v.y < 0) K.v.y *= -0.2;
+    K.v.x *= 0.95;
+    K.v.z *= 0.95;
+  }
+  K.v.multiplyScalar(0.999);
+  return tension;
+}
+
+function respawn(K) {
+  const up = new THREE.Vector3(0, 1, 0);
+  const dir = G.wdir.clone().multiplyScalar(0.7).add(up.clone().multiplyScalar(0.7)).normalize();
+  K.p.copy(G.hand).addScaledVector(dir, 30 * 0.85);
+  K.v.set(0, 0, 0);
+  K.len = 30;
+  K.broken = 0;
+  K.tension = 0;
+}
+
+function hudMsg(text) {
+  $('hMsg').textContent = text;
+  clearTimeout(hudMsg.t);
+  hudMsg.t = setTimeout(() => { $('hMsg').textContent = ''; }, 2500);
+}
+
+function startGame(d) {
+  initThree();
+  show('game');
+  resize();
+  const rng = mulberry(d.seed);
+  const ang = rng() * Math.PI * 2;
+  const wdir = new THREE.Vector3(Math.cos(ang), 0, Math.sin(ang));
+  const windSpeed = 5 + rng() * 6;
+  const meIdx = d.players.findIndex(p => p.name === me.name);
+  const st = d.players[meIdx].station;
+
+  G = {
+    players: d.players, wdir, windSpeed, meIdx,
+    objs: [], remote: {}, ropes: {}, kiteMeshes: {}, bodies: {},
+    t: 0, waitMs: Math.max(0, d.startAt - Date.now()), started: false,
+    flightSec: 0, netTimer: 0, last: performance.now(),
+    hand: new THREE.Vector3(st[0] + 0.35, 1.45, st[1])
+  };
+  yaw = Math.atan2(-wdir.x, -wdir.z);
+  pitch = 0;
+
+  d.players.forEach(p => {
+    const body = buildBody(p);
+    body.position.set(p.station[0], 0, p.station[1]);
+    if (p.name === me.name) body.visible = false;
+    scene.add(body);
+    G.objs.push(body);
+    G.bodies[p.name] = body;
+
+    const km = buildKite(p.kite);
+    km.visible = false;
+    scene.add(km);
+    G.objs.push(km);
+    G.kiteMeshes[p.name] = km;
+
+    const rope = makeRope(lineById(p.line).color);
+    scene.add(rope.line);
+    G.objs.push(rope.line);
+    G.ropes[p.name] = rope;
+
+    if (p.name !== me.name) {
+      const h = new THREE.Vector3(p.station[0] + 0.35, 1.45, p.station[1]);
+      G.remote[p.name] = {
+        name: p.name, hand: h, target: h.clone().add(new THREE.Vector3(0, 8, 0)),
+        cur: h.clone().add(new THREE.Vector3(0, 8, 0)), len: 0, broken: false, steer: 0, seen: false
+      };
+    }
+  });
+
+  const myP = d.players[meIdx];
+  G.local = {
+    p: new THREE.Vector3(), v: new THREE.Vector3(), len: 30, steer: 0, broken: 0, tension: 0,
+    model: kiteById(myP.kite), line: lineById(myP.line)
+  };
+  respawn(G.local);
+  G.kiteMeshes[me.name].visible = true;
+
+  $('hPlayers').textContent = d.players.length;
+  $('hModel').textContent = '🪁 ' + G.local.model.name;
+  $('hLine').textContent = G.local.line.name + ' (força ' + G.local.line.str + ')';
+  $('countdown').classList.remove('hidden');
+  $('gChat').innerHTML = '';
+  if (me && roomState && roomState.host === me.name) $('gEnd').classList.remove('hidden');
+  else $('gEnd').classList.add('hidden');
+  updateMicBtns();
+  connectPeers();
+}
+
+function stopGame() {
+  if (!G) return;
+  G.objs.forEach(o => scene.remove(o));
+  G = null;
+  keys = {};
+  if (document.pointerLockElement) document.exitPointerLock();
+  $('countdown').classList.add('hidden');
+  $('gameHint').classList.add('hidden');
+  $('hMsg').textContent = '';
+}
+
+function leaveGame() {
+  if (G) socket.emit('round:end', { seconds: G.flightSec }, () => {});
+  stopGame();
+  show('room');
+  if (roomState) renderRoom();
+}
+
+function loop(now) {
+  requestAnimationFrame(loop);
+  if (!G || !renderer) return;
+  const dt = Math.min(0.05, (now - G.last) / 1000);
+  G.last = now;
+
+  if (G.waitMs > 0) {
+    G.waitMs -= dt * 1000;
+    $('countdown').textContent = Math.max(1, Math.ceil(G.waitMs / 1000));
+    $('countdown').classList.remove('hidden');
+    renderFrame();
+    return;
+  }
+  if (!G.started) {
+    G.started = true;
+    $('countdown').classList.add('hidden');
+    $('gameHint').classList.remove('hidden');
+    setTimeout(() => $('gameHint').classList.add('hidden'), 6000);
+    hudMsg('Voe!');
+    setTimeout(() => $('hMsg').textContent = '', 1200);
+  }
+  G.t += dt;
+
+  const K = G.local;
+  const L = (keys.a || keys.arrowleft) ? -1 : 0;
+  const R = (keys.d || keys.arrowright) ? 1 : 0;
+  K.steer += ((L + R) - K.steer) * Math.min(1, dt * 3);
+
+  if (K.len !== null) {
+    if (keys.w || keys.arrowup) K.len = Math.max(4, K.len - 6 * dt);
+    if (keys.s || keys.arrowdown) K.len = Math.min(140, K.len + 6 * dt);
+  }
+
+  const T = stepKite(K, dt, G.hand, G.t);
+  K.tension = T;
+  if (!K.broken && T > K.line.str) {
+    K.broken = G.t;
+    K.len = null;
+    hudMsg('💥 A linha arrebentou!');
+  } else if (K.broken && G.t - K.broken > 3) {
+    respawn(K);
+    hudMsg('Nova pipa no ar!');
+  }
+  if (!K.broken && K.p.y > 3) G.flightSec += dt;
+
+  G.netTimer += dt;
+  if (G.netTimer > 0.1) {
+    G.netTimer = 0;
+    socket.emit('game:state', {
+      p: K.p.toArray(), h: G.hand.toArray(), len: K.len || 0, b: !!K.broken,
+      k: K.model.id, l: K.line.id, st: K.steer
+    });
+  }
+
+  Object.values(G.remote).forEach(r => {
+    r.cur.lerp(r.target, Math.min(1, dt * 10));
+    const km = G.kiteMeshes[r.name];
+    km.visible = r.seen;
+    if (r.seen) orient(km, r.cur, r.hand, r.steer * -0.5);
+    setRope(G.ropes[r.name], r.hand, r.cur, r.seen && r.len > 0 && !r.broken);
+  });
+
+  const myKm = G.kiteMeshes[me.name];
+  orient(myKm, K.p, G.hand, K.steer * -0.5);
+  setRope(G.ropes[me.name], G.hand, K.p, K.len !== null);
+
+  $('hLen').textContent = (K.len === null ? 0 : K.len).toFixed(1) + ' m';
+  $('hAlt').textContent = K.p.y.toFixed(1) + ' m';
+  $('hWind').textContent = G.windSpeed.toFixed(1) + ' m/s';
+  $('hTime').textContent = G.flightSec.toFixed(0) + 's';
+  const pct = K.line.str ? Math.min(100, (K.tension / K.line.str) * 100) : 0;
+  $('tBar').style.width = pct + '%';
+
+  renderFrame();
+}
+
+function renderFrame() {
+  const st = G.players[G.meIdx].station;
+  camera.position.set(st[0], 1.65, st[1]);
+  camera.rotation.set(pitch, yaw, 0);
+  renderer.render(scene, camera);
+}
+
+document.addEventListener('keydown', e => {
+  if (!G) return;
+  if (e.target.tagName === 'INPUT') return;
+  const k = e.key.toLowerCase();
+  if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
+  keys[k] = true;
+});
+document.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+document.addEventListener('mousemove', e => {
+  if (!G || document.pointerLockElement !== cv) return;
+  yaw -= e.movementX * 0.0025;
+  pitch = Math.max(-1.3, Math.min(1.3, pitch - e.movementY * 0.0025));
+});
+cv.addEventListener('click', () => { if (G) cv.requestPointerLock(); });
+</script>
+</body>
+</html>

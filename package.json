@@ -1,0 +1,16 @@
+{
+  "name": "pipa-3d-online",
+  "version": "1.0.1",
+  "description": "Jogo de pipa 3D em primeira pessoa com salas, chat, voz e painel admin",
+  "main": "start.js",
+  "scripts": {
+    "start": "node start.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "express": "^4.19.2",
+    "socket.io": "^4.7.5"
+  }
+}
